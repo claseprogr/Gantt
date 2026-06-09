@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERT · Calculadora de Ruta Crítica y Probabilidad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Spectral:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3eee1; --paper2:#ece4d2; --ink:#23201a; --ink-soft:#5a5446;
+    --line:#c9bfa6; --line-soft:#ddd4be;
+    --red:#b5322a; --red-soft:#f4d8d3; --green:#2c7a55; --green-soft:#d8eadf;
+    --blue:#2b5d86; --gold:#a87a2c;
+    --shadow:0 2px 0 #d6cbae, 0 14px 30px -18px rgba(40,33,20,.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Spectral',Georgia,serif; color:var(--ink); line-height:1.5;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(150,135,95,.10) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(150,135,95,.10) 1px,transparent 1px);
+    background-size:26px 26px;
+    padding:0 0 80px;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+
+  /* ---------- Header ---------- */
+  header{padding:46px 0 30px;border-bottom:2px solid var(--ink);margin-bottom:30px;position:relative}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.32em;text-transform:uppercase;color:var(--red);font-weight:700}
+  h1{font-family:'Fraunces',serif;font-weight:700;font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.02em;margin:.18em 0 .12em}
+  .sub{font-size:1.05rem;color:var(--ink-soft);max-width:62ch}
+  .stamp{position:absolute;top:34px;right:6px;width:96px;height:96px;border:2px solid var(--red);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-11deg);
+    font-family:'JetBrains Mono',monospace;font-size:.56rem;letter-spacing:.12em;color:var(--red);font-weight:700;
+    line-height:1.35;opacity:.85;text-transform:uppercase}
+  @media(max-width:680px){.stamp{display:none}}
+
+  /* ---------- Sections ---------- */
+  section{margin-bottom:42px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:16px;border-bottom:1px dashed var(--line);padding-bottom:8px}
+  .sec-num{font-family:'JetBrains Mono',monospace;font-size:.8rem;font-weight:700;color:var(--red);
+    border:1.5px solid var(--red);border-radius:50%;width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center}
+  .sec-head h2{font-family:'Fraunces',serif;font-size:1.5rem;font-weight:600;letter-spacing:-.01em}
+  .hint{font-size:.92rem;color:var(--ink-soft);margin-bottom:14px}
+
+  /* ---------- Config & buttons ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+  .field{display:flex;align-items:center;gap:8px;font-size:.92rem}
+  select,input[type=number],input[type=text]{
+    font-family:'JetBrains Mono',monospace;font-size:.9rem;background:#fffdf6;border:1.5px solid var(--line);
+    border-radius:6px;padding:6px 8px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+  select:focus,input:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+  button{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;
+    cursor:pointer;border:1.5px solid var(--ink);background:#fffdf6;color:var(--ink);padding:9px 14px;border-radius:7px;
+    box-shadow:var(--shadow);transition:transform .08s,background .15s,color .15s}
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--ink);color:var(--paper)}
+  button.ghost{box-shadow:none;background:transparent;border-color:var(--line)}
+  button.danger{border-color:var(--red);color:var(--red)}
+
+  /* ---------- Tables ---------- */
+  .tablewrap{overflow-x:auto;border:1.5px solid var(--ink);border-radius:10px;background:#fffdf6;box-shadow:var(--shadow)}
+  table{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:.86rem}
+  th,td{padding:7px 9px;text-align:center;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+  thead th{background:var(--paper2);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);
+    border-bottom:1.5px solid var(--ink);position:sticky;top:0}
+  tbody tr:last-child td{border-bottom:none}
+  .inputtable input{width:64px;text-align:center;border-radius:5px;padding:5px 4px}
+  .inputtable input.namecell{width:54px;font-weight:700}
+  .inputtable input.predcell{width:96px}
+  .inputtable td.rm{width:34px}
+  .rmbtn{border:none;box-shadow:none;background:transparent;color:var(--red);font-size:1.1rem;padding:2px 6px;font-weight:700}
+  .rmbtn:hover{transform:none;color:#7d1f19}
+  .crit-row{background:var(--red-soft) !important}
+  .crit-row td:first-child{position:relative}
+  .crit-row td:first-child::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--red)}
+  td.colcalc{background:rgba(43,93,134,.06);color:var(--blue);font-weight:500}
+  .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.7rem;padding:2px 7px;border-radius:20px;
+    background:var(--green);color:#fff;font-weight:700;letter-spacing:.04em}
+  .badge.zero{background:var(--red)}
+
+  /* ---------- Result cards ---------- */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .card{border:1.5px solid var(--ink);border-radius:12px;background:#fffdf6;padding:20px 22px;box-shadow:var(--shadow)}
+  .card h3{font-family:'Fraunces',serif;font-size:1.18rem;font-weight:600;margin-bottom:4px}
+  .card .qmeta{font-size:.88rem;color:var(--ink-soft);margin-bottom:14px}
+  .big{font-family:'Fraunces',serif;font-size:2.4rem;font-weight:700;line-height:1;color:var(--red);letter-spacing:-.02em}
+  .big small{font-size:1rem;color:var(--ink-soft);font-weight:500;font-family:'Spectral',serif}
+  .route{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.15rem;color:var(--green);letter-spacing:.05em}
+  .route .arr{color:var(--ink-soft);margin:0 2px}
+  .steps{font-family:'JetBrains Mono',monospace;font-size:.82rem;background:var(--paper2);border-radius:8px;
+    padding:12px 14px;margin-top:14px;line-height:1.85;border-left:3px solid var(--blue);overflow-x:auto}
+  .steps .lbl{color:var(--ink-soft)}
+  .steps b{color:var(--red)}
+  .mini-table{margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:.78rem}
+  .mini-table table{font-size:.78rem}
+  .mini-table th,.mini-table td{padding:5px 8px;border:1px solid var(--line-soft)}
+  .mini-table .hl{background:var(--red-soft);color:var(--red);font-weight:700}
+  .qcontrol{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper2);
+    border:1px dashed var(--red);border-radius:9px;padding:10px 12px;margin-bottom:6px}
+  .qcontrol label{font-size:.85rem;font-weight:600}
+  .qcontrol .editmark{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--red);text-transform:uppercase;
+    letter-spacing:.1em;border:1px solid var(--red);border-radius:4px;padding:1px 5px}
+
+  /* ---------- Network diagram ---------- */
+  .diagram{border:1.5px solid var(--ink);border-radius:12px;background:#fffdf6;box-shadow:var(--shadow);overflow-x:auto;padding:6px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.82rem;color:var(--ink-soft);margin-top:10px;font-family:'JetBrains Mono',monospace}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:13px;height:13px;border-radius:3px;display:inline-block;border:1.5px solid var(--ink)}
+
+  /* ---------- Formulas ---------- */
+  .formulas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+  .fcard{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fffdf6}
+  .fcard .name{font-size:.8rem;color:var(--ink-soft);margin-bottom:6px}
+  .fcard .eq{font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;color:var(--ink)}
+  .frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;margin:0 2px}
+  .frac .top{border-bottom:1.6px solid var(--ink);padding:0 4px}
+  .frac .bot{padding:0 4px}
+
+  .warn{background:var(--red-soft);border:1px solid var(--red);border-radius:8px;padding:10px 14px;color:#7d1f19;font-size:.9rem;margin:10px 0}
+  .ok-note{font-size:.84rem;color:var(--green);font-family:'JetBrains Mono',monospace}
+  footer{border-top:1px dashed var(--line);margin-top:50px;padding-top:18px;font-size:.82rem;color:var(--ink-soft);text-align:center}
+  .credit{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="stamp">PERT<br>Probabilístico<br>· C.P.M ·</div>
+    <div class="kicker">Técnica de Evaluación y Revisión de Proyectos</div>
+    <h1>Calculadora PERT<br>Ruta Crítica &amp; Probabilidad</h1>
+    <p class="sub">Elige el método: <b>PERT</b> (con tiempos optimista <i>a</i>, probable <i>m</i> y pesimista <i>b</i>) o <b>CPM</b> determinístico (un solo tiempo). El programa calcula la tabla de tiempos y holguras, halla la <b>ruta crítica</b>, dibuja el <b>diagrama de red</b> y el <b>diagrama de Gantt</b>, y en PERT resuelve las preguntas de probabilidad con interpolación en la tabla normal. Lo que cambia el profesor (tiempo objetivo y % de confianza) es editable.</p>
+  </header>
+
+  <!-- ============ 1. DATOS ============ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">1</div><h2>Datos de las actividades</h2></div>
+    <div class="toolbar">
+      <div class="field">
+        <label for="mode">Método:</label>
+        <select id="mode">
+          <option value="pert">PERT (a, m, b — probabilístico)</option>
+          <option value="cpm">CPM (tiempo único — determinístico)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="unit">Unidad de tiempo:</label>
+        <select id="unit">
+          <option value="horas">Horas</option>
+          <option value="dias">Días</option>
+          <option value="semanas">Semanas</option>
+          <option value="meses">Meses</option>
+        </select>
+      </div>
+      <button class="ghost" id="addRow">+ Agregar actividad</button>
+    </div>
+    <div class="toolbar">
+      <span style="font-size:.8rem;color:var(--ink-soft);font-family:'JetBrains Mono',monospace">Ejemplos:</span>
+      <button class="ghost" id="ex1">PERT · horas</button>
+      <button class="ghost" id="ex2">PERT · días</button>
+      <button class="ghost" id="exCasas">CPM · casas (39 d)</button>
+      <button class="ghost" id="exSillas">CPM · sillas (110 min)</button>
+      <button class="danger ghost" id="clearAll">Limpiar</button>
+    </div>
+    <p class="hint">Predecesoras: escribe las letras separadas por coma (ej. <code>D,E</code>) o deja en blanco / <code>-</code> si no tiene.</p>
+    <div class="tablewrap">
+      <table class="inputtable">
+        <thead id="inputHead"></thead>
+        <tbody id="inputBody"></tbody>
+      </table>
+    </div>
+    <div class="toolbar" style="margin-top:16px">
+      <button class="primary" id="calcBtn">▶ Calcular todo</button>
+      <span id="calcStatus" class="ok-note"></span>
+    </div>
+    <div id="errBox"></div>
+  </section>
+
+  <!-- ============ 2. TABLA CALCULADA ============ -->
+  <section id="resultsSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">2</div><h2>Tabla de tiempos y holguras</h2></div>
+    <p class="hint" id="resHint">t̄ = tiempo esperado &nbsp;·&nbsp; σ = desviación estándar &nbsp;·&nbsp; V = varianza &nbsp;·&nbsp; Holgura = LS − ES (las actividades con holgura 0 forman la ruta crítica).</p>
+    <div class="tablewrap">
+      <table>
+        <thead id="resultHead"></thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 3. RUTA CRITICA ============ -->
+  <section id="critSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">3</div><h2>Ruta crítica del proyecto</h2></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Ruta(s) crítica(s)</h3>
+        <div id="routeBox"></div>
+      </div>
+      <div class="card">
+        <h3>Parámetros del proyecto</h3>
+        <div id="projBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. DIAGRAMA ============ -->
+  <section id="diagSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">4</div><h2>Diagrama de red (Actividad en Flecha)</h2></div>
+    <p class="hint">Estilo del profesor: los <b>eventos</b> son círculos (tiempo temprano arriba / tardío abajo), cada <b>flecha</b> es una actividad rotulada con su letra y duración, las <b>ficticias</b> van punteadas y la <b style="color:var(--red)">ruta crítica</b> en trazo grueso.</p>
+    <div class="diagram" id="diagram"></div>
+    <div class="legend">
+      <span><span class="dot" style="border-radius:50%;background:var(--red-soft);border-color:var(--red)"></span> Evento crítico</span>
+      <span><span style="display:inline-block;width:22px;height:0;border-top:3px solid var(--red)"></span> Actividad crítica</span>
+      <span><span style="display:inline-block;width:22px;height:0;border-top:2px dashed #9b8f70"></span> Ficticia (AF)</span>
+      <span><b>n</b> = nº de evento · <span style="color:#5a5446">temprano</span>/<span style="color:#5a5446">tardío</span></span>
+    </div>
+  </section>
+
+  <!-- ============ 5. GANTT ============ -->
+  <section id="ganttSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">5</div><h2>Diagrama de Gantt (Cronograma de actividades)</h2></div>
+    <p class="hint">Cada actividad es una barra que va de su inicio temprano (ES) a su fin temprano (EF). Las <b style="color:var(--red)">críticas</b> van sólidas; la <b>holgura</b> de las no críticas se muestra rayada hasta su fin tardío (LF).</p>
+    <div class="diagram" id="gantt" style="padding:14px"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--red)"></span> Actividad crítica</span>
+      <span><span class="dot" style="background:var(--blue)"></span> Actividad con holgura</span>
+      <span><span class="dot" style="background:repeating-linear-gradient(45deg,#cdbf9d,#cdbf9d 3px,transparent 3px,transparent 6px);border-color:#b3a888"></span> Holgura (margen)</span>
+    </div>
+  </section>
+
+  <!-- ============ 6. PREGUNTAS ============ -->
+  <section id="qSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">6</div><h2>Preguntas (probabilidad)</h2></div>
+    <div class="qcontrol" style="border-color:var(--blue);margin-bottom:18px">
+      <span class="editmark" style="color:var(--blue);border-color:var(--blue)">unidad</span>
+      <label for="unitQ">Unidad de tiempo:</label>
+      <select id="unitQ">
+        <option value="horas">Horas</option>
+        <option value="dias">Días</option>
+        <option value="semanas">Semanas</option>
+        <option value="meses">Meses</option>
+      </select>
+      <span class="field" id="hpdField" style="display:none"><label for="hpd">horas/día:</label>
+        <input type="number" id="hpd" value="8" min="1" max="24" step="0.5" style="width:64px"></span>
+      <span class="field" id="dpwField" style="display:none"><label for="dpw">días/semana:</label>
+        <input type="number" id="dpw" value="5" min="1" max="7" step="0.5" style="width:64px"></span>
+      <span class="field" id="dpmField" style="display:none"><label for="dpm">días/mes:</label>
+        <input type="number" id="dpm" value="20" min="1" max="31" step="1" style="width:64px"></span>
+    </div>
+    <div class="grid2">
+      <!-- Q1 -->
+      <div class="card">
+        <h3>① Probabilidad de entregar a tiempo</h3>
+        <div class="qmeta">¿Qué probabilidad hay de entregar el proyecto en el tiempo objetivo?</div>
+        <div class="qcontrol">
+          <span class="editmark">editable</span>
+          <label for="q1x">Tiempo objetivo (x):</label>
+          <input type="number" id="q1x" step="0.5" style="width:90px">
+          <span id="q1unit" class="lbl"></span>
+        </div>
+        <div id="q1out"></div>
+      </div>
+      <!-- Q2 -->
+      <div class="card">
+        <h3>② Tiempo a solicitar según confianza</h3>
+        <div class="qmeta">¿Qué tiempo debo solicitar para entregar con cierta confianza?</div>
+        <div class="qcontrol">
+          <span class="editmark">editable</span>
+          <label for="q2c">Nivel de confianza:</label>
+          <input type="number" id="q2c" step="0.5" min="0.01" max="99.99" style="width:90px"> %
+        </div>
+        <div id="q2out"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FORMULAS ============ -->
+  <section id="fSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">★</div><h2>Fórmulas utilizadas</h2></div>
+    <div class="formulas">
+      <div class="fcard"><div class="name">Tiempo esperado</div><div class="eq">t̄ = <span class="frac"><span class="top">a + 4m + b</span><span class="bot">6</span></span></div></div>
+      <div class="fcard"><div class="name">Desviación estándar</div><div class="eq">σ = <span class="frac"><span class="top">b − a</span><span class="bot">6</span></span></div></div>
+      <div class="fcard"><div class="name">Varianza</div><div class="eq">V = σ²</div></div>
+      <div class="fcard"><div class="name">σ del proyecto</div><div class="eq">σ<sub>proy</sub> = √(Σ V<sub>RC</sub>)</div></div>
+      <div class="fcard"><div class="name">Estandarización</div><div class="eq">z = <span class="frac"><span class="top">x − t̄<sub>proy</sub></span><span class="bot">σ<sub>proy</sub></span></span></div></div>
+      <div class="fcard"><div class="name">Tiempo a solicitar</div><div class="eq">x = t̄<sub>proy</sub> + z·σ<sub>proy</sub></div></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Calculadora PERT · método probabilístico con interpolación lineal en la tabla N(0,1).</p>
+    <p class="credit">Cuando hay más de una ruta crítica se usa la de MAYOR varianza (criterio conservador).</p>
+  </footer>
+</div>
+
+<script>
+/* =================== MATEMÁTICA NORMAL =================== */
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+0.3275911*x);
+ const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return s*y;}
+function ncdf(z){return 0.5*(1+erf(z/Math.SQRT2));}      // Φ(z) exacto
+const r4=x=>Math.round(x*1e4)/1e4;                         // valor de tabla (4 decimales)
+const r2=x=>Math.round(x*100)/100;
+function fmt(x,d){ if(x===undefined||x===null||isNaN(x))return '—';
+ const v=Math.abs(x)<1e-9?0:x; const s=(+v.toFixed(d||4)).toString(); return s; }
+
+/* =================== ESTADO =================== */
+let rows=[]; // {n,pred,a,m,b,t}
+let RESULT=null;
+let MODE='pert';
+function curMode(){return document.getElementById('mode').value;}
+
+const EX1={mode:'pert',unit:'horas',hpd:8,q1x:21,q2c:87.5,rows:[
+ ['A','',3,5,7],['B','',4,5,6],['C','',2,4,6],['D','A',3,4,5],['E','B',1,2,3],
+ ['F','B',2.5,3,3.5],['G','C',4,5,6],['H','D,E',7,8,9],['I','F,G',5,7,9],['J','H,I',2,2,2]]};
+const EX2={mode:'pert',unit:'dias',hpd:8,q1x:27,q2c:94,rows:[
+ ['A','',3,4,5],['B','',2.5,4,5.5],['C','',4,6,8],['D','A',1,2,3],['E','B',3,5,7],
+ ['F','B',3,5,13],['G','C,H',3,3.5,7],['H','B',2,3,4],['I','A',6,7,8],['J','F',4.5,5,5.5],
+ ['K','E,I,G',1,8,9],['L','D',7,8,9],['M','E,I,G,J',4,7,10],['N','L,K',4,5.5,10],
+ ['O','E,I,G',2,2.5,6],['P','M,N,O',1,1,1]]};
+// CPM: filas [nombre, predecesoras, tiempo]
+const EX_CASAS={mode:'cpm',unit:'dias',rows:[
+ ['A','',3],['B','',8],['C','',1],['D','C',3],['E','B',7],['F','A',2],
+ ['G','F,B',5],['H','F,B',4],['I','E,D',9],['J','H,I',10],['K','G,J',5]]};
+const EX_SILLAS={mode:'cpm',unit:'horas',rows:[
+ ['A','',20],['B','A',15],['C','A',15],['D','B',25],['E','B,C',5],
+ ['F','C',20],['G','E,F',15],['H','D,E',20],['I','H,G',30]]};
+
+/* =================== TABLA DE ENTRADA =================== */
+const inputBody=document.getElementById('inputBody');
+const inputHead=document.getElementById('inputHead');
+function renderInput(){
+  const cpm=MODE==='cpm';
+  inputHead.innerHTML = cpm
+    ? `<tr><th>Actividad</th><th>Predecesoras</th><th>Tiempo</th><th></th></tr>`
+    : `<tr><th>Actividad</th><th>Predecesoras</th><th>a</th><th>m</th><th>b</th><th></th></tr>`;
+  inputBody.innerHTML='';
+  rows.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    const times = cpm
+      ? `<td><input type="number" step="0.1" value="${r.t??''}" data-i="${i}" data-k="t"></td>`
+      : `<td><input type="number" step="0.1" value="${r.a??''}" data-i="${i}" data-k="a"></td>
+         <td><input type="number" step="0.1" value="${r.m??''}" data-i="${i}" data-k="m"></td>
+         <td><input type="number" step="0.1" value="${r.b??''}" data-i="${i}" data-k="b"></td>`;
+    tr.innerHTML=`
+      <td><input class="namecell" value="${r.n}" data-i="${i}" data-k="n"></td>
+      <td><input class="predcell" value="${r.pred}" data-i="${i}" data-k="pred" placeholder="-"></td>
+      ${times}
+      <td class="rm"><button class="rmbtn" data-rm="${i}" title="Eliminar">×</button></td>`;
+    inputBody.appendChild(tr);
+  });
+}
+inputBody.addEventListener('input',e=>{
+  const i=+e.target.dataset.i, k=e.target.dataset.k; if(k===undefined)return;
+  rows[i][k]=(k==='n'||k==='pred')?e.target.value:parseFloat(e.target.value);
+});
+inputBody.addEventListener('click',e=>{
+  if(e.target.dataset.rm!==undefined){rows.splice(+e.target.dataset.rm,1);renderInput();}
+});
+document.getElementById('addRow').onclick=()=>{
+  const next=String.fromCharCode(65+rows.length);
+  rows.push({n:rows.length<26?next:'',pred:'',a:0,m:0,b:0,t:0});renderInput();
+};
+document.getElementById('clearAll').onclick=()=>{
+  rows=[{n:'A',pred:'',a:0,m:0,b:0,t:0}];renderInput();
+  ['resultsSec','critSec','diagSec','ganttSec','qSec','fSec'].forEach(id=>document.getElementById(id).style.display='none');
+};
+function loadEx(EX){
+  document.getElementById('mode').value=EX.mode; MODE=EX.mode;
+  rows = EX.mode==='cpm'
+    ? EX.rows.map(x=>({n:x[0],pred:x[1],t:x[2],a:x[2],m:x[2],b:x[2]}))
+    : EX.rows.map(x=>({n:x[0],pred:x[1],a:x[2],m:x[3],b:x[4]}));
+  setUnit(EX.unit);
+  if(EX.hpd!==undefined)document.getElementById('hpd').value=EX.hpd;
+  if(EX.q1x!==undefined)document.getElementById('q1x').value=EX.q1x;
+  if(EX.q2c!==undefined)document.getElementById('q2c').value=EX.q2c;
+  renderInput(); calculate();
+}
+document.getElementById('ex1').onclick=()=>loadEx(EX1);
+document.getElementById('ex2').onclick=()=>loadEx(EX2);
+document.getElementById('exCasas').onclick=()=>loadEx(EX_CASAS);
+document.getElementById('exSillas').onclick=()=>loadEx(EX_SILLAS);
+document.getElementById('mode').onchange=()=>{MODE=curMode();renderInput();if(RESULT)calculate();};
+
+const UNIT_LABEL={horas:'horas',dias:'días',semanas:'semanas',meses:'meses'};
+function curUnit(){return document.getElementById('unit').value;}
+function unitFactors(){return{
+  hpd:parseFloat(document.getElementById('hpd').value)||8,
+  dpw:parseFloat(document.getElementById('dpw').value)||5,
+  dpm:parseFloat(document.getElementById('dpm').value)||20};}
+function toggleUnitFields(){
+  const u=curUnit();
+  document.getElementById('hpdField').style.display=(u==='dias'||u==='semanas'||u==='meses')?'flex':'none';
+  document.getElementById('dpwField').style.display=(u==='semanas')?'flex':'none';
+  document.getElementById('dpmField').style.display=(u==='meses')?'flex':'none';
+}
+function setUnit(u){ document.getElementById('unit').value=u; document.getElementById('unitQ').value=u; toggleUnitFields(); }
+document.getElementById('unit').onchange=()=>{document.getElementById('unitQ').value=curUnit();toggleUnitFields();if(RESULT)render();};
+document.getElementById('unitQ').onchange=()=>{document.getElementById('unit').value=document.getElementById('unitQ').value;toggleUnitFields();if(RESULT)render();};
+['dpw','dpm'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{if(RESULT)solveQ2();}));
+
+/* =================== MOTOR PERT =================== */
+function parsePred(s){ if(!s)return []; return s.replace(/[-–]/g,' ').split(/[,;\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);}
+function calculate(){
+  MODE=curMode();
+  const cpm=MODE==='cpm';
+  const err=document.getElementById('errBox'); err.innerHTML='';
+  const A=rows.filter(r=>r.n&&r.n.trim()).map(r=>({
+    n:r.n.trim().toUpperCase(), pred:parsePred(r.pred),
+    a:+r.a, m:+r.m, b:+r.b, tIn:+r.t }));
+  if(!A.length){err.innerHTML='<div class="warn">Agrega al menos una actividad.</div>';return;}
+  const M={}; A.forEach(x=>M[x.n]=x);
+  // validaciones
+  for(const x of A){
+    if(cpm){
+      if(isNaN(x.tIn)){err.innerHTML=`<div class="warn">La actividad <b>${x.n}</b> no tiene tiempo.</div>`;return;}
+      if(x.tIn<0){err.innerHTML=`<div class="warn">El tiempo de <b>${x.n}</b> no puede ser negativo.</div>`;return;}
+    }else{
+      if([x.a,x.m,x.b].some(v=>isNaN(v))){err.innerHTML=`<div class="warn">La actividad <b>${x.n}</b> tiene tiempos vacíos o no numéricos.</div>`;return;}
+      if(!(x.a<=x.m&&x.m<=x.b)){err.innerHTML=`<div class="warn">En <b>${x.n}</b> debe cumplirse a ≤ m ≤ b (a=${x.a}, m=${x.m}, b=${x.b}).</div>`;return;}
+    }
+    for(const p of x.pred) if(!M[p]){err.innerHTML=`<div class="warn">La predecesora <b>${p}</b> de <b>${x.n}</b> no existe.</div>`;return;}
+  }
+  // t,σ,V
+  if(cpm) A.forEach(x=>{x.t=x.tIn; x.sd=0; x.v=0;});
+  else    A.forEach(x=>{x.t=(x.a+4*x.m+x.b)/6; x.sd=(x.b-x.a)/6; x.v=x.sd*x.sd;});
+  // orden topológico
+  const order=[],state={};
+  let cyclic=false;
+  function vis(x){ if(state[x.n]===2)return; if(state[x.n]===1){cyclic=true;return;}
+    state[x.n]=1; x.pred.forEach(p=>vis(M[p])); state[x.n]=2; order.push(x);}
+  A.forEach(vis);
+  if(cyclic){err.innerHTML='<div class="warn">Hay un ciclo en las precedencias: revisa las predecesoras.</div>';return;}
+  // forward
+  order.forEach(x=>{x.es=x.pred.length?Math.max(...x.pred.map(p=>M[p].ef)):0; x.ef=x.es+x.t;});
+  const dur=Math.max(...A.map(x=>x.ef));
+  // successors + backward
+  const succ={}; A.forEach(x=>x.pred.forEach(p=>{(succ[p]=succ[p]||[]).push(x.n);}));
+  [...order].reverse().forEach(x=>{const s=succ[x.n]||[]; x.lf=s.length?Math.min(...s.map(k=>M[k].ls)):dur; x.ls=x.lf-x.t; x.slk=x.ls-x.es;});
+  const EPS=1e-6;
+  A.forEach(x=>x.crit=Math.abs(x.slk)<EPS);
+  // enumerar rutas críticas
+  const critEdge=(u,v)=> M[u].crit&&M[v].crit&&Math.abs(M[u].ef-M[v].es)<EPS;
+  const startCrit=A.filter(x=>x.crit && !x.pred.some(p=>critEdge(p,x.n)));
+  const paths=[];
+  function dfs(node,acc){
+    const outs=(succ[node]||[]).filter(k=>critEdge(node,k));
+    if(!outs.length){ if(Math.abs(M[node].ef-dur)<EPS) paths.push([...acc]); return; }
+    let extended=false;
+    outs.forEach(k=>{extended=true;dfs(k,[...acc,k]);});
+    if(!extended && Math.abs(M[node].ef-dur)<EPS) paths.push([...acc]);
+  }
+  startCrit.forEach(s=>dfs(s.n,[s.n]));
+  // varianza por ruta -> la mayor
+  const pathInfo=paths.map(p=>({p,sumV:p.reduce((s,n)=>s+M[n].v,0)}));
+  pathInfo.sort((x,y)=>y.sumV-x.sumV);
+  const main = pathInfo[0] || {p:A.filter(x=>x.crit).map(x=>x.n),sumV:A.filter(x=>x.crit).reduce((s,x)=>s+x.v,0)};
+  const sigmaProy=Math.sqrt(main.sumV);
+
+  RESULT={A,order,dur,paths:pathInfo,main,sigmaProy,M};
+  render();
+  document.getElementById('calcStatus').textContent='✓ Calculado correctamente';
+}
+document.getElementById('calcBtn').onclick=calculate;
+
+/* =================== RENDER RESULTADOS =================== */
+function render(){
+  const {A,dur,paths,main,sigmaProy}=RESULT;
+  const cpm=MODE==='cpm';
+  ['resultsSec','critSec','diagSec','ganttSec'].forEach(id=>document.getElementById(id).style.display='block');
+  document.getElementById('qSec').style.display=cpm?'none':'block';
+  document.getElementById('fSec').style.display=cpm?'none':'block';
+
+  // cabecera + texto según modo
+  document.getElementById('resHint').innerHTML = cpm
+    ? 'Tiempo = duración de la actividad &nbsp;·&nbsp; ES/EF = inicio/fin temprano &nbsp;·&nbsp; LS/LF = inicio/fin tardío &nbsp;·&nbsp; Holgura = LS − ES (las actividades con holgura 0 forman la ruta crítica).'
+    : 't̄ = tiempo esperado &nbsp;·&nbsp; σ = desviación estándar &nbsp;·&nbsp; V = varianza &nbsp;·&nbsp; Holgura = LS − ES (las actividades con holgura 0 forman la ruta crítica).';
+  document.getElementById('resultHead').innerHTML = cpm
+    ? `<tr><th>Act.</th><th>Pred.</th><th>Tiempo</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Holgura</th></tr>`
+    : `<tr><th>Act.</th><th>Pred.</th><th>a</th><th>m</th><th>b</th><th>t̄</th><th>σ</th><th>V</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Holgura</th></tr>`;
+
+  // tabla calculada (en orden de captura)
+  const orderByName=rows.map(r=>r.n&&r.n.trim().toUpperCase()).filter(Boolean);
+  const sorted=orderByName.map(n=>A.find(x=>x.n===n)).filter(Boolean);
+  const rb=document.getElementById('resultBody'); rb.innerHTML='';
+  sorted.forEach(x=>{
+    const tr=document.createElement('tr'); if(x.crit)tr.className='crit-row';
+    const timeCells = cpm
+      ? `<td class="colcalc">${fmt(x.t,3)}</td>`
+      : `<td>${fmt(x.a,2)}</td><td>${fmt(x.m,2)}</td><td>${fmt(x.b,2)}</td>
+         <td class="colcalc">${fmt(x.t,3)}</td><td class="colcalc">${fmt(x.sd,4)}</td><td class="colcalc">${fmt(x.v,4)}</td>`;
+    tr.innerHTML=`<td><b>${x.n}</b></td><td>${x.pred.join(',')||'—'}</td>
+      ${timeCells}
+      <td>${fmt(x.es,2)}</td><td>${fmt(x.ef,2)}</td><td>${fmt(x.ls,2)}</td><td>${fmt(x.lf,2)}</td>
+      <td>${x.crit?'<span class="badge zero">0</span>':'<span class="badge">'+fmt(x.slk,2)+'</span>'}</td>`;
+    rb.appendChild(tr);
+  });
+
+  // ruta(s) crítica(s)
+  const unitTxt=UNIT_LABEL[curUnit()];
+  const rbx=document.getElementById('routeBox');
+  let routesHtml=paths.map((pi,idx)=>{
+    const isMain=pi===main;
+    const chain=pi.p.map(n=>`<span>${n}</span>`).join('<span class="arr">→</span>');
+    return `<div style="margin-bottom:10px">
+      <div style="font-size:.8rem;color:var(--ink-soft);font-family:'JetBrains Mono',monospace">Ruta ${paths.length>1?(idx+1):''} ${isMain&&paths.length>1?'· <b style="color:var(--red)">la mayor varianza ✓</b>':''}</div>
+      <div class="route">${chain}</div>
+      <div style="font-size:.8rem;color:var(--ink-soft);font-family:'JetBrains Mono',monospace">ΣV = ${fmt(pi.sumV,4)} &nbsp;→&nbsp; σ = ${fmt(Math.sqrt(pi.sumV),4)}</div>
+    </div>`;
+  }).join('');
+  if(paths.length>1) routesHtml+=`<div class="ok-note">Se usa la ruta de MAYOR varianza para la probabilidad.</div>`;
+  rbx.innerHTML=routesHtml;
+
+  // parámetros
+  const vbreak=main.p.map(n=>fmt(RESULT.M[n].v,4)).join(' + ');
+  document.getElementById('projBox').innerHTML = cpm
+    ? `<div class="big">${fmt(dur,3)} <small>${unitTxt}</small></div>
+       <div style="margin:6px 0 14px;font-size:.9rem;color:var(--ink-soft)">Tiempo de duración del proyecto (determinístico)</div>
+       <div class="steps"><span class="lbl">Ruta crítica:</span> <b>${main.p.join(' → ')}</b><br>
+       <span class="lbl">Duración = suma de tiempos de la ruta crítica =</span> <b>${fmt(dur,3)} ${unitTxt}</b></div>`
+    : `<div class="big">${fmt(dur,3)} <small>${unitTxt}</small></div>
+       <div style="margin:6px 0 14px;font-size:.9rem;color:var(--ink-soft)">Duración esperada del proyecto (t̄<sub>proy</sub>)</div>
+       <div class="steps">
+         <span class="lbl">ΣV (ruta crítica) =</span> ${vbreak} = <b>${fmt(main.sumV,4)}</b><br>
+         <span class="lbl">σ<sub>proy</sub> = √(ΣV) = √${fmt(main.sumV,4)} =</span> <b>${fmt(sigmaProy,6)}</b>
+       </div>`;
+
+  drawDiagram();
+  drawGantt();
+  // preguntas (solo PERT)
+  if(!cpm){
+    document.getElementById('q1unit').textContent=unitTxt;
+    solveQ1(); solveQ2();
+  }
+}
+
+/* =================== PREGUNTA 1 =================== */
+function interpZtoP(z){
+  const neg=z<0, az=Math.abs(z);
+  if(az>=3.99){const p=neg?1-r4(ncdf(3.99)):r4(ncdf(3.99));return{p,clamp:true,neg,az};}
+  const zl=Math.floor(az*100)/100, zh=r2(zl+0.01);
+  const fl=r4(ncdf(zl)), fh=r4(ncdf(zh));
+  const frac=(az-zl)/0.01;
+  let p=fl+frac*(fh-fl);
+  return{p:neg?1-p:p, zl:r2(zl),zh,fl,fh,frac,neg,az,pPos:p};
+}
+function solveQ1(){
+  if(!RESULT)return;
+  const x=parseFloat(document.getElementById('q1x').value);
+  const out=document.getElementById('q1out');
+  if(isNaN(x)){out.innerHTML='<div class="warn">Escribe un tiempo objetivo.</div>';return;}
+  const {dur,sigmaProy}=RESULT;
+  if(sigmaProy<1e-9){out.innerHTML='<div class="warn">σ del proyecto es 0; la entrega es determinística (' + fmt(dur,2) + ').</div>';return;}
+  const z=(x-dur)/sigmaProy;
+  const ip=interpZtoP(z);
+  const unitTxt=UNIT_LABEL[curUnit()];
+  let mini='';
+  if(!ip.clamp){
+    mini=`<div class="mini-table"><table>
+      <tr><th>z</th><th>${fmt(ip.zl,2)}</th><th class="hl">${fmt(ip.az,6)}</th><th>${fmt(ip.zh,2)}</th></tr>
+      <tr><th>Φ(z)</th><td>${ip.fl.toFixed(4)}</td><td class="hl">${ip.p.toFixed(7)}</td><td>${ip.fh.toFixed(4)}</td></tr>
+      </table></div>`;
+  }
+  out.innerHTML=`
+    <div class="steps">
+      <span class="lbl">z =</span> (${fmt(x,3)} − ${fmt(dur,3)}) / ${fmt(sigmaProy,6)} = <b>${fmt(z,7)}</b><br>
+      <span class="lbl">Interpolación en tabla N(0,1):</span><br>
+      ${ip.neg?'<span class="lbl">z &lt; 0 ⇒ Φ(z) = 1 − Φ(|z|)</span><br>':''}
+      <span class="lbl">Φ(${fmt(ip.zl,2)})=</span>${ip.fl.toFixed(4)} &nbsp; <span class="lbl">Φ(${fmt(ip.zh,2)})=</span>${ip.fh.toFixed(4)}<br>
+      <span class="lbl">P =</span> ${ip.fl.toFixed(4)} + ${fmt(ip.frac,6)}·(${ip.fh.toFixed(4)}−${ip.fl.toFixed(4)}) = <b>${ip.pPos!==undefined?ip.pPos.toFixed(7):ip.p.toFixed(7)}</b>
+      ${ip.neg?'<br><span class="lbl">P final =</span> 1 − '+ip.pPos.toFixed(7)+' = <b>'+ip.p.toFixed(7)+'</b>':''}
+    </div>
+    ${mini}
+    <div style="margin-top:14px" class="big">${(ip.p*100).toFixed(2)} %</div>
+    <div style="font-size:.9rem;color:var(--ink-soft)">Probabilidad de entregar en ${fmt(x,2)} ${unitTxt} o menos.</div>`;
+}
+document.getElementById('q1x').addEventListener('input',solveQ1);
+
+/* =================== PREGUNTA 2 =================== */
+function interpPtoZ(p){
+  if(p<=0||p>=1)return null;
+  const neg=p<0.5, tgt=neg?1-p:p;
+  for(let i=0;i<399;i++){
+    const z0=i/100,z1=r2((i+1)/100);
+    const f0=r4(ncdf(z0)),f1=r4(ncdf(z1));
+    if(f0<=tgt && tgt<=f1){
+      const frac=(f1===f0)?0:(tgt-f0)/(f1-f0);
+      const z=z0+frac*0.01;
+      return{z:neg?-z:z, z0:r2(z0),z1,f0,f1,frac,tgt,neg};
+    }
+  }
+  return null;
+}
+function describeTime(value,unit,f){
+  // f = {hpd, dpw, dpm}. Descompone el valor decimal en partes legibles.
+  if(unit==='horas'){
+    const h=Math.floor(value), rm=(value-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+    return `${h} horas, ${m} minutos, ${s.toFixed(1)} segundos`;
+  }
+  if(unit==='dias'){
+    const d=Math.floor(value), rh=(value-d)*f.hpd, h=Math.floor(rh), rm=(rh-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+    return `${d} días · ${h} horas, ${m} minutos, ${s.toFixed(2)} segundos`;
+  }
+  if(unit==='semanas'){
+    const w=Math.floor(value), rd=(value-w)*f.dpw, d=Math.floor(rd), rh=(rd-d)*f.hpd, h=Math.floor(rh), rm=(rh-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+    return `${w} semanas · ${d} días, ${h} horas, ${m} minutos, ${s.toFixed(1)} segundos`;
+  }
+  // meses
+  const mo=Math.floor(value), rd=(value-mo)*f.dpm, d=Math.floor(rd), rh=(rd-d)*f.hpd, h=Math.floor(rh), rm=(rh-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+  return `${mo} meses · ${d} días, ${h} horas, ${m} minutos, ${s.toFixed(1)} segundos`;
+}
+function solveQ2(){
+  if(!RESULT)return;
+  const cPct=parseFloat(document.getElementById('q2c').value);
+  const out=document.getElementById('q2out');
+  if(isNaN(cPct)||cPct<=0||cPct>=100){out.innerHTML='<div class="warn">Escribe un % de confianza entre 0 y 100.</div>';return;}
+  const p=cPct/100;
+  const {dur,sigmaProy}=RESULT;
+  const ip=interpPtoZ(p);
+  if(!ip){out.innerHTML='<div class="warn">Confianza fuera de rango de la tabla.</div>';return;}
+  const x=dur+ip.z*sigmaProy;
+  const unit=curUnit();
+  const f=unitFactors();
+  const unitTxt=UNIT_LABEL[unit];
+  out.innerHTML=`
+    <div class="steps">
+      <span class="lbl">Buscamos z tal que Φ(z) = ${p.toFixed(4)} (confianza)</span><br>
+      ${ip.neg?'<span class="lbl">p &lt; 0.5 ⇒ z negativo por simetría</span><br>':''}
+      <span class="lbl">Φ(${fmt(ip.z0,2)})=</span>${ip.f0.toFixed(4)} &nbsp; <span class="lbl">Φ(${fmt(ip.z1,2)})=</span>${ip.f1.toFixed(4)}<br>
+      <span class="lbl">z =</span> ${fmt(ip.z0,2)} + (${ip.tgt.toFixed(4)}−${ip.f0.toFixed(4)})/(${ip.f1.toFixed(4)}−${ip.f0.toFixed(4)})·0.01 = <b>${fmt(ip.z,8)}</b><br>
+      <span class="lbl">x = t̄<sub>proy</sub> + z·σ<sub>proy</sub> =</span> ${fmt(dur,3)} + (${fmt(ip.z,6)})·${fmt(sigmaProy,6)} = <b>${fmt(x,8)}</b>
+    </div>
+    <div class="mini-table"><table>
+      <tr><th>z</th><th>${fmt(ip.z0,2)}</th><th class="hl">${fmt(ip.z,5)}</th><th>${fmt(ip.z1,2)}</th></tr>
+      <tr><th>Φ(z)</th><td>${ip.f0.toFixed(4)}</td><td class="hl">${p.toFixed(4)}</td><td>${ip.f1.toFixed(4)}</td></tr>
+    </table></div>
+    <div style="margin-top:14px" class="big">${fmt(x,5)} <small>${unitTxt}</small></div>
+    <div style="font-size:.95rem;color:var(--ink);margin-top:6px;font-family:'JetBrains Mono',monospace">≈ ${describeTime(x,unit,f)}</div>
+    ${unit==='dias'?`<div style="font-size:.82rem;color:var(--ink-soft);margin-top:4px">(se labora ${fmt(f.hpd,1)} h/día)</div>`:''}
+    ${unit==='semanas'?`<div style="font-size:.82rem;color:var(--ink-soft);margin-top:4px">(${fmt(f.dpw,1)} días/semana · ${fmt(f.hpd,1)} h/día)</div>`:''}
+    ${unit==='meses'?`<div style="font-size:.82rem;color:var(--ink-soft);margin-top:4px">(${fmt(f.dpm,0)} días/mes · ${fmt(f.hpd,1)} h/día)</div>`:''}`;
+}
+document.getElementById('q2c').addEventListener('input',solveQ2);
+document.getElementById('hpd').addEventListener('input',()=>{if(RESULT)solveQ2();});
+
+/* =================== DIAGRAMA AOA (actividad en flecha) =================== */
+function buildAOA(){
+  const {A,M}=RESULT, dur=RESULT.dur;
+  const succ={}; A.forEach(a=>a.pred.forEach(p=>{(succ[p]=succ[p]||[]).push(a.n);}));
+  let id=0; const N={}; const nn=()=>{const k=id++;N[k]={};return k;};
+  const START=nn(); const H={}; A.forEach(a=>H[a.n]=nn());
+  let edges=[]; const sk=s=>s.slice().sort().join(','); const mc={};
+  const merge=p=>{ if(!p.length)return START; if(p.length===1)return H[p[0]];
+    const k=sk(p); if(mc[k]!==undefined)return mc[k]; const mn=nn(); mc[k]=mn;
+    p.forEach(x=>edges.push({from:H[x],to:mn,dummy:true})); return mn; };
+  A.forEach(a=>edges.push({from:merge(a.pred),to:H[a.n],act:a.n,dur:a.t,dummy:false}));
+  const terms=A.filter(a=>!(succ[a.n]&&succ[a.n].length));
+  let END; if(terms.length===1)END=H[terms[0].n]; else {END=nn(); terms.forEach(t=>edges.push({from:H[t.n],to:END,dummy:true}));}
+  // contracción segura de ficticias: nodo (≠START,≠END) con 1 sola saliente ficticia -> absorber
+  let changed=true;
+  while(changed){ changed=false;
+    const out={},inc={}; Object.keys(N).forEach(k=>{out[k]=[];inc[k]=[];});
+    edges.forEach(e=>{out[e.from].push(e);inc[e.to].push(e);});
+    for(const u of Object.keys(N)){ if(+u===START||+u===END)continue;
+      if(out[u].length===1 && out[u][0].dummy){ const tgt=out[u][0].to;
+        edges=edges.filter(e=>e!==out[u][0]);
+        edges.forEach(e=>{if(e.to===+u)e.to=tgt;});
+        delete N[u]; changed=true; break; } } }
+  // tiempos de evento (topológico)
+  const keys=Object.keys(N).map(Number); const indeg={},outE={},incE={};
+  keys.forEach(k=>{indeg[k]=0;outE[k]=[];incE[k]=[];});
+  edges.forEach(e=>{indeg[e.to]++;outE[e.from].push(e);incE[e.to].push(e);});
+  const q=keys.filter(k=>indeg[k]===0),topo=[];
+  while(q.length){const k=q.shift();topo.push(k);outE[k].forEach(e=>{if(--indeg[e.to]===0)q.push(e.to);});}
+  topo.forEach(k=>N[k].early=incE[k].length?Math.max(...incE[k].map(e=>N[e.from].early+(e.dur||0))):0);
+  [...topo].reverse().forEach(k=>N[k].late=outE[k].length?Math.min(...outE[k].map(e=>N[e.to].late-(e.dur||0))):N[k].early);
+  // rango (columna) y nº de evento
+  const rank={}; topo.forEach(k=>{rank[k]=incE[k].length?Math.max(...incE[k].map(e=>rank[e.from]+1)):0;});
+  const num={}; topo.forEach((k,i)=>num[k]=i+1);
+  const EP=1e-6;
+  edges.forEach(e=>{const cf=Math.abs(N[e.from].early-N[e.from].late)<EP,ct=Math.abs(N[e.to].early-N[e.to].late)<EP;
+    e.crit=cf&&ct&&Math.abs((N[e.to].late-N[e.from].early)-(e.dur||0))<EP;});
+  return {N,edges,START,END,rank,num,topo,outE,incE};
+}
+function drawDiagram(){
+  const G=buildAOA();
+  const {N,edges,rank,num}=G;
+  const keys=Object.keys(N).map(Number);
+  const cols={}; keys.forEach(k=>{(cols[rank[k]]=cols[rank[k]]||[]).push(k);});
+  const ranks=Object.keys(cols).map(Number).sort((a,b)=>a-b);
+  // orden vertical inicial por nº de evento
+  ranks.forEach(r=>cols[r].sort((a,b)=>num[a]-num[b]));
+  // baricentro para reducir cruces
+  const neigh={}; keys.forEach(k=>neigh[k]=[]);
+  edges.forEach(e=>{neigh[e.from].push(e.to);neigh[e.to].push(e.from);});
+  for(let pass=0;pass<5;pass++){
+    ranks.forEach(r=>{
+      const idx={}; ranks.forEach(rr=>cols[rr].forEach((k,i)=>idx[k]=i));
+      cols[r].sort((a,b)=>{
+        const ba=neigh[a].length?neigh[a].reduce((s,n)=>s+(idx[n]||0),0)/neigh[a].length:idx[a];
+        const bb=neigh[b].length?neigh[b].reduce((s,n)=>s+(idx[n]||0),0)/neigh[b].length:idx[b];
+        return ba-bb;
+      });
+    });
+  }
+  const R=30, colW=168, rowGap=94, PADX=46, PADY=46;
+  const maxRows=Math.max(...ranks.map(r=>cols[r].length));
+  const W=PADX*2 + R*2 + (ranks.length-1)*colW;
+  const H=PADY*2 + R*2 + (maxRows-1)*rowGap;
+  const P={};
+  ranks.forEach((r,ri)=>{ const col=cols[r]; const totH=(col.length-1)*rowGap;
+    const y0=PADY+R+(H-PADY*2-R*2-totH)/2;
+    col.forEach((k,i)=>{ P[k]={cx:PADX+R+ri*colW, cy:y0+i*rowGap};});
+  });
+  // flechas
+  let arr='';
+  edges.forEach(e=>{
+    const s=P[e.from],t=P[e.to]; if(!s||!t)return;
+    const dx=t.cx-s.cx, dy=t.cy-s.cy, L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L;
+    const sx=s.cx+ux*R, sy=s.cy+uy*R, ex=t.cx-ux*(R+2), ey=t.cy-uy*(R+2);
+    const col = e.crit?'var(--red)':(e.dummy?'#9b8f70':'#3a352b');
+    const w = e.crit?3.6:(e.dummy?1.6:1.9);
+    const dash = e.dummy?'stroke-dasharray="6 5"':'';
+    // cabeza de flecha
+    const ax=ex, ay=ey, hl=11, hw=5.5;
+    const bx=ax-ux*hl, by=ay-uy*hl, px=-uy, py=ux;
+    arr+=`<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="${col}" stroke-width="${w}" ${dash}/>
+      <path d="M${ax.toFixed(1)},${ay.toFixed(1)} L${(bx+px*hw).toFixed(1)},${(by+py*hw).toFixed(1)} L${(bx-px*hw).toFixed(1)},${(by-py*hw).toFixed(1)} Z" fill="${col}"/>`;
+    if(!e.dummy){
+      const mx=(sx+ex)/2+(-uy)*13, my=(sy+ey)/2+(ux)*13;
+      arr+=`<g font-family="JetBrains Mono, monospace">
+        <rect x="${(mx-22).toFixed(1)}" y="${(my-13).toFixed(1)}" width="44" height="26" rx="6" fill="#fffdf6" stroke="${col}" stroke-width="1.2"/>
+        <text x="${mx.toFixed(1)}" y="${(my-1).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="${col}">${e.act}</text>
+        <text x="${mx.toFixed(1)}" y="${(my+10).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5a5446">t=${fmt(e.dur,2)}</text>
+      </g>`;
+    } else {
+      const mx=(sx+ex)/2, my=(sy+ey)/2;
+      arr+=`<text x="${mx.toFixed(1)}" y="${(my-5).toFixed(1)}" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#9b8f70" transform="rotate(0)">AF</text>`;
+    }
+  });
+  // eventos
+  let nod='';
+  keys.forEach(k=>{ const p=P[k]; const crit=Math.abs(N[k].early-N[k].late)<1e-6;
+    const fill=crit?'var(--red-soft)':'#fffdf6', stroke=crit?'var(--red)':'#23201a';
+    nod+=`<g font-family="JetBrains Mono, monospace">
+      <circle cx="${p.cx}" cy="${p.cy}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="${crit?2.6:1.8}"/>
+      <line x1="${p.cx-R}" y1="${p.cy}" x2="${p.cx+R}" y2="${p.cy}" stroke="${stroke}" stroke-width="1" opacity=".55"/>
+      <text x="${p.cx}" y="${p.cy-9}" text-anchor="middle" font-size="14" font-weight="700" fill="${crit?'var(--red)':'#23201a'}">${fmt(N[k].early,1)}</text>
+      <text x="${p.cx}" y="${p.cy+19}" text-anchor="middle" font-size="14" font-weight="700" fill="#7a6f55">${fmt(N[k].late,1)}</text>
+      <circle cx="${p.cx-R+2}" cy="${p.cy-R+2}" r="10" fill="${stroke}"/>
+      <text x="${p.cx-R+2}" y="${p.cy-R+6}" text-anchor="middle" font-size="11" font-weight="700" fill="${fill}">${num[k]}</text>
+    </g>`;
+  });
+  document.getElementById('diagram').innerHTML=
+    `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;min-width:${Math.min(W,680)}px">${arr}${nod}</svg>`;
+}
+
+/* =================== DIAGRAMA DE GANTT =================== */
+function drawGantt(){
+  const {A,dur}=RESULT;
+  const order=rows.map(r=>r.n&&r.n.trim().toUpperCase()).filter(Boolean);
+  const acts=order.map(n=>A.find(x=>x.n===n)).filter(Boolean);
+  const unitTxt=UNIT_LABEL[curUnit()];
+  // escala de tiempo: paso "bonito"
+  function niceStep(total,target){
+    const raw=total/target, mag=Math.pow(10,Math.floor(Math.log10(raw)));
+    const n=raw/mag; let s; if(n<1.5)s=1; else if(n<3)s=2; else if(n<7)s=5; else s=10;
+    return Math.max(s*mag, total<=12?1:s*mag);
+  }
+  const step = dur<=12?1:niceStep(dur,12);
+  const LBL=64, ROWH=30, GAP=6, PADT=34, PADB=14, PADR=24;
+  const plotW=Math.max(560, dur*Math.min(34, 760/Math.max(dur,1)));
+  const ppu=plotW/dur; // px por unidad
+  const W=LBL+plotW+PADR, H=PADT+acts.length*(ROWH+GAP)+PADB;
+  // rejilla + eje
+  let grid='';
+  for(let t=0;t<=dur+1e-9;t+=step){
+    const x=LBL+t*ppu;
+    grid+=`<line x1="${x.toFixed(1)}" y1="${PADT-6}" x2="${x.toFixed(1)}" y2="${H-PADB}" stroke="#ddd4be" stroke-width="1"/>
+      <text x="${x.toFixed(1)}" y="${PADT-12}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#5a5446">${fmt(t,2)}</text>`;
+  }
+  // línea de duración del proyecto
+  const xEnd=LBL+dur*ppu;
+  grid+=`<line x1="${xEnd.toFixed(1)}" y1="${PADT-6}" x2="${xEnd.toFixed(1)}" y2="${H-PADB}" stroke="var(--red)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  // barras
+  let bars='';
+  acts.forEach((x,i)=>{
+    const y=PADT+i*(ROWH+GAP);
+    const bx=LBL+x.es*ppu, bw=Math.max(x.t*ppu,2);
+    const floatW=(x.lf-x.ef)*ppu; // holgura total
+    const col=x.crit?'var(--red)':'var(--blue)';
+    bars+=`<text x="${LBL-10}" y="${(y+ROWH/2+4)}" text-anchor="end" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace" fill="${x.crit?'var(--red)':'#23201a'}">${x.n}</text>
+      <line x1="${LBL}" y1="${y+ROWH/2}" x2="${LBL+plotW}" y2="${y+ROWH/2}" stroke="#efe8d6" stroke-width="${ROWH}" opacity=".35"/>`;
+    // barra de actividad
+    bars+=`<rect x="${bx.toFixed(1)}" y="${y+4}" width="${bw.toFixed(1)}" height="${ROWH-8}" rx="4" fill="${col}" opacity=".92"/>
+      <text x="${(bx+bw/2).toFixed(1)}" y="${(y+ROWH/2+4)}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#fff">${fmt(x.t,1)}</text>`;
+    // holgura (margen) rayada
+    if(floatW>0.5){
+      bars+=`<rect x="${(bx+bw).toFixed(1)}" y="${(y+ROWH/2-4)}" width="${floatW.toFixed(1)}" height="8" fill="url(#hatch)" stroke="#b3a888" stroke-width="1" rx="2"/>`;
+    }
+  });
+  const svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;min-width:${Math.min(W,640)}px">
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="#f0e8d4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#c9bb98" stroke-width="2.4"/></pattern></defs>
+    ${grid}${bars}
+    <text x="${LBL+plotW/2}" y="${H-1}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#5a5446">tiempo (${unitTxt})</text>
+  </svg>`;
+  document.getElementById('gantt').innerHTML=svg;
+}
+
+/* =================== INICIO =================== */
+loadEx(EX1);
+</script>
+</body>
+</html>
